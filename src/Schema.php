@@ -482,9 +482,28 @@ class Schema
      * @param array $seeds The parsed seeds section of a schema file
      * @return \Faker\Generator
      */
-    protected static function seedFaker(array $seeds): \Faker\Generator
+    protected static function seedFaker(array $seeds): ?\Faker\Generator
     {
+        // Faker is only needed for @faker seed tokens, so production installs
+        // can leave it out; newFaker() explains what to do if a seed asks for it
+        if (!class_exists(\Faker\Factory::class)) {
+            return null;
+        }
+
         return \Faker\Factory::create($seeds['locale'] ?? \Faker\Factory::DEFAULT_LOCALE);
+    }
+
+    /**
+     * A fresh faker instance, or a clear error when Faker isn't installed
+     * @return \Faker\Generator
+     */
+    protected static function newFaker(): \Faker\Generator
+    {
+        if (!class_exists(\Faker\Factory::class)) {
+            throw new \Exception('@faker seed tokens need Faker. Install it with: composer require --dev fakerphp/faker');
+        }
+
+        return \Faker\Factory::create();
     }
 
     /**
@@ -508,14 +527,16 @@ class Schema
             return $value;
         }
 
-        $faker = $faker ?? \Faker\Factory::create();
-
         // anything not rooted in a known token ('@company.com', plain
         // strings that happen to start with @) is a literal value
         preg_match('/^@([A-Za-z_][A-Za-z0-9_]*)/', $value, $rootMatch);
 
         if (!in_array($rootMatch[1] ?? '', ['faker', 'tick', 'randomString', 'hash'])) {
             return $value;
+        }
+
+        if ($rootMatch[1] === 'faker') {
+            $faker = $faker ?? static::newFaker();
         }
 
         // pre-v5 colon syntax
@@ -667,12 +688,12 @@ class Schema
      * @param \Faker\Generator $faker The faker instance to resolve against
      * @return mixed
      */
-    protected static function resolveLegacySeedToken(string $value, \Faker\Generator $faker)
+    protected static function resolveLegacySeedToken(string $value, ?\Faker\Generator $faker)
     {
         $valueArray = explode('.', $value);
 
         if ($valueArray[0] === '@faker') {
-            $localFakerInstance = $faker;
+            $localFakerInstance = $faker ?? static::newFaker();
 
             foreach ($valueArray as $index => $fakerMethod) {
                 if ($index === 0) {

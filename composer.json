@@ -33,13 +33,16 @@
     "php": "^8.2",
     "illuminate/database": "*",
     "illuminate/support": "*",
-    "fakerphp/faker": "*",
     "leafs/date": "^5.0",
     "leafs/fs": "^4.0 || ^5.0",
     "symfony/yaml": "*",
     "leafs/sprout": "^5.0"
   },
+  "suggest": {
+    "fakerphp/faker": "Needed for @faker tokens in schema seeds (install as a dev dependency)"
+  },
   "require-dev": {
+    "fakerphp/faker": "*",
     "leafs/alchemy": "^5.0",
     "friendsofphp/php-cs-fixer": "*",
     "pestphp/pest": "*"
