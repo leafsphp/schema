@@ -383,8 +383,10 @@ class Schema
             }
 
             if ($timestamps) {
-                $itemToSeed['created_at'] = tick()->format('YYYY-MM-DD HH:mm:ss');
-                $itemToSeed['updated_at'] = tick()->format('YYYY-MM-DD HH:mm:ss');
+                // a row that names its own timestamps keeps them, so history
+                // can be seeded: created_at: '@tick.subtract(30, "day").format("YYYY-MM-DD HH:mm:ss")'
+                $itemToSeed['created_at'] ??= tick()->format('YYYY-MM-DD HH:mm:ss');
+                $itemToSeed['updated_at'] ??= $itemToSeed['created_at'];
             }
 
             static::$connection::table($tableName, null, $currentConnection)->insert($itemToSeed);

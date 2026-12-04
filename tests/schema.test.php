@@ -166,6 +166,32 @@ YAML);
     expect($rows[0]->created_at)->not->toBeNull(); // timestamps filled in
 });
 
+test('seed rows can set their own created_at and updated_at', function () {
+    $file = schemaFile('orders', <<<'YAML'
+columns:
+  ref: string
+seeds:
+  data:
+    - ref: old
+      created_at: '@tick.subtract(30, "day").format("YYYY-MM-DD HH:mm:ss")'
+    - ref: dated
+      created_at: '2024-01-15 09:30:00'
+      updated_at: '2024-02-01 10:00:00'
+    - ref: fresh
+YAML);
+
+    \Leaf\Schema::migrate($file);
+    expect(\Leaf\Schema::seed($file))->toBeTrue();
+
+    $rows = Capsule::table('orders')->get()->keyBy('ref');
+
+    expect($rows['old']->created_at)->toBe(tick()->subtract(30, 'day')->format('YYYY-MM-DD HH:mm:ss'));
+    expect($rows['old']->updated_at)->toBe($rows['old']->created_at); // updated_at follows an explicit created_at
+    expect($rows['dated']->created_at)->toBe('2024-01-15 09:30:00');
+    expect($rows['dated']->updated_at)->toBe('2024-02-01 10:00:00');
+    expect($rows['fresh']->created_at)->toBe(tick()->format('YYYY-MM-DD HH:mm:ss'));
+});
+
 test('seeds generate rows from count with faker, randomString and hash tokens', function () {
     $file = schemaFile('accounts', <<<'YAML'
 columns:
