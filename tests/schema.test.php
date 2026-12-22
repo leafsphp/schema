@@ -166,6 +166,50 @@ YAML);
     expect($rows[0]->created_at)->not->toBeNull(); // timestamps filled in
 });
 
+test('a file that declares its own created_at and updated_at migrates and seeds', function () {
+    // the shape leafs/queue 5.0.1 ships for its jobs table
+    $file = schemaFile('jobs', <<<'YAML'
+columns:
+  class: string
+  created_at: integer
+  updated_at: integer
+seeds:
+  data:
+    - class: SendMail
+      created_at: 1700000000
+      updated_at: 1700000000
+YAML);
+
+    expect(\Leaf\Schema::migrate($file))->toBeTrue();
+    expect(array_keys(columnInfo('jobs')))->toBe(['id', 'class', 'created_at', 'updated_at']);
+    expect(\Leaf\Schema::seed($file))->toBeTrue();
+
+    $row = \Illuminate\Database\Capsule\Manager::table('jobs')->first();
+
+    expect((int) $row->created_at)->toBe(1700000000);
+});
+
+test('a file that declares only created_at still gets a managed updated_at', function () {
+    $file = schemaFile('events', <<<'YAML'
+columns:
+  name: string
+  created_at: integer
+seeds:
+  data:
+    - name: launch
+      created_at: 1700000000
+YAML);
+
+    expect(\Leaf\Schema::migrate($file))->toBeTrue();
+    expect(array_keys(columnInfo('events')))->toBe(['id', 'name', 'created_at', 'updated_at']);
+    expect(\Leaf\Schema::seed($file))->toBeTrue();
+
+    $row = \Illuminate\Database\Capsule\Manager::table('events')->first();
+
+    expect((int) $row->created_at)->toBe(1700000000);
+    expect($row->updated_at)->toBe(tick()->format('YYYY-MM-DD HH:mm:ss'));
+});
+
 test('seed rows can set their own created_at and updated_at', function () {
     $file = schemaFile('orders', <<<'YAML'
 columns:

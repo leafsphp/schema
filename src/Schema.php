@@ -49,7 +49,6 @@ class Schema
                     $relationships = $data['relationships'] ?? [];
 
                     $increments = $data['increments'] ?? true;
-                    $timestamps = $data['timestamps'] ?? true;
                     $softDeletes = $data['softDeletes'] ?? false;
                     $rememberToken = $data['remember_token'] ?? false;
 
@@ -77,8 +76,10 @@ class Schema
                         $table->softDeletes();
                     }
 
-                    if ($timestamps) {
-                        $table->timestamps();
+                    // a column the file declares itself (created_at: integer)
+                    // is the app's own, so only the missing ones are added
+                    foreach (static::autoTimestamps($data) as $timestampColumn) {
+                        $table->timestamp($timestampColumn)->nullable();
                     }
                 });
 
@@ -322,7 +323,6 @@ class Schema
         $seedsData = $seeds['data'] ?? [];
         $seedsModel = $seeds['model'] ?? null;
 
-        $timestamps = $data['timestamps'] ?? true;
         $softDeletes = $data['softDeletes'] ?? false;
         $rememberToken = $data['remember_token'] ?? false;
 
@@ -382,17 +382,38 @@ class Schema
                 $itemToSeed['deleted_at'] = null;
             }
 
-            if ($timestamps) {
-                // a row that names its own timestamps keeps them, so history
-                // can be seeded: created_at: '@tick.subtract(30, "day").format("YYYY-MM-DD HH:mm:ss")'
-                $itemToSeed['created_at'] ??= tick()->format('YYYY-MM-DD HH:mm:ss');
-                $itemToSeed['updated_at'] ??= $itemToSeed['created_at'];
+            // a row that names its own timestamps keeps them, so history
+            // can be seeded: created_at: '@tick.subtract(30, "day").format("YYYY-MM-DD HH:mm:ss")'
+            $autoTimestamps = static::autoTimestamps($data);
+
+            foreach ($autoTimestamps as $timestampColumn) {
+                $itemToSeed[$timestampColumn] ??= $timestampColumn === 'updated_at' && in_array('created_at', $autoTimestamps)
+                    ? $itemToSeed['created_at']
+                    : tick()->format('YYYY-MM-DD HH:mm:ss');
             }
 
             static::$connection::table($tableName, null, $currentConnection)->insert($itemToSeed);
         }
 
         return true;
+    }
+
+    /**
+     * The timestamp columns Leaf manages for a table: created_at and
+     * updated_at, minus any the schema file declares as its own columns
+     * @param array $data The parsed schema file
+     * @return string[]
+     */
+    protected static function autoTimestamps(array $data): array
+    {
+        if (!($data['timestamps'] ?? true)) {
+            return [];
+        }
+
+        return array_values(array_diff(
+            ['created_at', 'updated_at'],
+            array_keys($data['columns'] ?? [])
+        ));
     }
 
     /**
